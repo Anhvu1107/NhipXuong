@@ -1,7 +1,8 @@
-"""Evaluate a schedule and reject infeasible plans without calling OR-Tools."""
+"""Independent plan audit. Never trust solver flags or the reported objective."""
 
-import itertools
+from itertools import pairwise
 
+from .calendar import Calendar
 from .domain import Incident, Metrics, Plan, Problem, Task
 
 LATE_COST = 10
@@ -13,6 +14,9 @@ def evaluate(
     tasks: list[Task],
     previous: list[Task] | None = None,
     incident: Incident | None = None,
+    *,
+    history: tuple[Incident, ...] = (),
+    penalty: int = CHANGE_COST,
 ) -> Plan:
     if (incident is None) != (previous is None):
         raise ValueError("Cần lịch gốc kèm sự cố")
@@ -23,31 +27,42 @@ def evaluate(
         raise ValueError("Thiếu, thừa hoặc trùng công đoạn")
     if incident and old.keys() != expected:
         raise ValueError("Lịch gốc không tương thích")
-    lanes: dict[str, list[Task]] = {m: [] for m in problem.machines}
-    changes = late_jobs = tardiness = weighted = 0
+    calendar = Calendar(
+        problem, [*history, *([incident] if incident else [])], max(t.end for t in tasks)
+    )
+    lanes = {m: [] for m in problem.machines}
+    changes = switches = shifts = late_jobs = tardiness = weighted = 0
     for job in problem.jobs:
         ready = job.release
         for i, step in enumerate(job.steps):
             t = by_key[job.id, i]
             if t.start < ready or t.machine not in step.times:
                 raise ValueError("Vi phạm thứ tự, thời gian phát hành hoặc sai máy")
-            processing = t.end - t.start
+            locked = False
             if incident:
                 ref = old[t.key]
-                if ref.start < incident.at:
-                    interrupted = ref.machine == incident.machine and ref.end > incident.at
-                    expected_end = ref.end + (incident.duration if interrupted else 0)
-                    if (t.start, t.machine, t.end) != (ref.start, ref.machine, expected_end):
+                locked = ref.start < incident.at
+                if locked:
+                    if (t.start, t.machine) != (ref.start, ref.machine) or (
+                        ref.end <= incident.at and t.end != ref.end
+                    ):
                         raise ValueError("Làm thay đổi phần đã sản xuất")
-                    if interrupted:
-                        processing -= incident.duration
                 else:
                     if t.start < incident.at:
                         raise ValueError("Xếp việc mới vào quá khứ")
-                    if t.machine == incident.machine and t.start < incident.end:
-                        raise ValueError("Máy đang dừng")
+                    switches += ref.machine != t.machine
+                    shifts += ref.start != t.start
                     changes += (ref.start, ref.machine) != (t.start, t.machine)
-            if processing != step.times[t.machine]:
+            segments = calendar.segments(t)
+            if not segments or segments[0][0] != t.start or segments[-1][1] != t.end:
+                raise ValueError("Bắt đầu hoặc kết thúc trong lúc máy dừng")
+            if len(segments) > 1:
+                first_stop = segments[0][1]
+                if not (locked or history) or not any(
+                    e.machine == t.machine and e.at == first_stop for e in [*history, incident] if e
+                ):
+                    raise ValueError("Công đoạn cắt qua khoảng cấm")
+            if sum(b - a for a, b in segments) != step.times[t.machine]:
                 raise ValueError("Thời lượng gia công sai")
             lanes[t.machine].append(t)
             ready = t.end
@@ -57,7 +72,7 @@ def evaluate(
         weighted += delay * job.weight
     for lane in lanes.values():
         lane.sort(key=lambda t: t.start)
-        if any(a.end > b.start for a, b in itertools.pairwise(lane)):
+        if any(a.end > b.start for a, b in pairwise(lane)):
             raise ValueError("Hai công đoạn chồng nhau trên cùng một máy")
     makespan = max(t.end for t in tasks)
     return Plan(
@@ -68,6 +83,8 @@ def evaluate(
             tardiness=tardiness,
             weighted=weighted,
             changes=changes,
-            cost=LATE_COST * weighted + makespan + CHANGE_COST * changes,
+            switches=switches,
+            shifts=shifts,
+            cost=LATE_COST * weighted + makespan + penalty * changes,
         ),
     )

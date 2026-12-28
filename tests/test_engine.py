@@ -29,19 +29,20 @@ def small(seed=10):
     )
 
 
-def oracle(p):
+def oracle(p, lex=False):
     # Independent enumeration of all 2^4 assignments and 4! priority lists.
     # With one step per job and a regular objective, left-shift each lane.
     scores = []
     for seq in itertools.permutations(p.jobs):
         for route in itertools.product(p.machines, repeat=len(seq)):
             free = {"A": 0, "B": 0}
-            cost = 0
+            cost = late = 0
             for job, m in zip(seq, route, strict=True):
                 end = max(job.release, free[m]) + job.steps[0].times[m]
                 cost += 10 * job.weight * max(0, end - job.due)
                 free[m] = end
-            scores.append(cost + max(free.values()))
+                late += end > job.due
+            scores.append((late, cost + max(free.values())) if lex else cost + max(free.values()))
     return min(scores)
 
 
@@ -86,7 +87,9 @@ def test_boundary(at, expected):
 def test_timeout_is_not_optimal():
     r = solve(sample(), budget_ms=0)
     assert r.status == "FALLBACK"
-    assert r.baseline == r.optimized
+    assert r.optimized.metrics.cost == min(r.baseline.metrics.cost, r.spt.metrics.cost)
+    assert r.late_first.status == "FALLBACK"
+    assert all(x.status == "SKIPPED" for x in r.late_first.phases)
 
 
 def test_invalid_problem():
@@ -135,3 +138,49 @@ def test_release_and_precedence():
         evaluate(p, [a, b.model_copy(update={"start": 9, "end": 11})])
     with pytest.raises(ValueError):
         evaluate(p, [a.model_copy(update={"start": 6, "end": 9}), b])
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_two_phase_against_enumeration(seed):
+    p = small(seed)
+    r = solve(p, priority="late_jobs")
+    m = r.optimized.metrics
+    assert r.status == "OPTIMAL"
+    assert (m.late_jobs, m.cost) == oracle(p, True)
+    assert [x.bound for x in r.late_first.phases] == [m.late_jobs, m.cost]
+
+
+@pytest.mark.parametrize(("due", "late"), [(7, 0), (6, 1)])
+def test_due_edge(due, late):
+    p = Problem(
+        name="X",
+        machines={"A": "A"},
+        jobs=[Job(id="J", name="X", due=due, steps=[Step(name="A", times={"A": 7})])],
+    )
+    r = solve(p, priority="late_jobs")
+    assert r.late_first.phases[0].bound == r.optimized.metrics.late_jobs == late
+
+
+def test_tradeoff_no_weighted_cap():
+    r = solve(sample(11, 5))
+    assert r.late_first.plan.metrics.late_jobs == 1
+    assert r.late_first.plan.metrics.cost > r.optimized.metrics.cost
+    assert r.optimized.metrics.late_jobs == 3
+    assert r.late_first.plan.metrics.tardiness == 75
+
+
+def test_timeout_second_phase(monkeypatch):
+    from factory import engine
+
+    original = engine.cp.CpSolver.solve
+
+    def solve_with_timeout(self, model):
+        if model.proto.objective.vars and len(model.proto.objective.vars) > 4:
+            self.parameters.max_time_in_seconds = 0
+        return original(self, model)
+
+    monkeypatch.setattr(engine.cp.CpSolver, "solve", solve_with_timeout)
+    r = solve(small(), priority="late_jobs", compare=False)
+    assert [p.status for p in r.late_first.phases] == ["OPTIMAL", "UNKNOWN"]
+    assert r.status == "FEASIBLE"
+    assert r.optimized.metrics.late_jobs == oracle(small(), True)[0]
