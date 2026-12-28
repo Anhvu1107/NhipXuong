@@ -10,7 +10,7 @@ function daily(windows: Period[], end: number) {
     }
   return ranges.sort((x, y) => x[0] - y[0])
 }
-export function bands(run: Run, m: string, end: number) {
+export function bands(run: Pick<Run, 'events' | 'problem'>, m: string, end: number) {
   const p = run.problem
   const result: Band[] = []
   if (p.shifts.length) {

@@ -22,6 +22,7 @@ import {
   type Policy,
   type Objective,
   type Problem,
+  pages,
   request,
   time,
 } from './data'
@@ -121,6 +122,16 @@ function reschedule() {
     }),
   )
 }
+function resetDemo() {
+  if (!window.confirm('Xóa các lịch của phiên dùng thử trong thẻ này và mở lại lô mẫu?')) return
+  void execute(async () => {
+    const first = await (await import('./demo/session')).reset()
+    await show('runs/' + first.id)
+  })
+}
+async function csv() {
+  if (run.value) (await import('./demo/session')).exportCsv(run.value, selected.value)
+}
 function start() {
   void execute(async () => {
     await loadHistory(0)
@@ -151,8 +162,11 @@ onMounted(start)
         </button>
       </nav>
       <div class="right row user">
-        <span><i></i> Dữ liệu cục bộ</span
-        ><a href="/docs" title="Tài liệu API" target="_blank" rel="noopener"
+        <span><i></i> {{ pages ? 'Bản dùng thử' : 'Dữ liệu cục bộ' }}</span>
+        <a v-if="pages" href="https://github.com/Anhvu1107/NhipXuong" target="_blank" rel="noopener"
+          ><BookOpen :size="16" />GitHub</a
+        >
+        <a v-else href="/docs" title="Tài liệu API" target="_blank" rel="noopener"
           ><BookOpen :size="16" />API</a
         >
       </div>
@@ -164,6 +178,13 @@ onMounted(start)
       ><button v-else class="icon right" @click="error = ''"><X :size="17" /></button>
     </div>
     <template v-if="run && p">
+      <div v-if="pages" class="demo-tip">
+        <span
+          >Dùng thử với dữ liệu mô phỏng. Lịch chỉ lưu trong thẻ này. Hãy thử
+          <b>Mô phỏng sự cố</b> hoặc sửa <b>Dữ liệu lô</b>.</span
+        >
+        <button class="text-btn" :disabled="busy" @click="resetDemo">Đặt lại bản mẫu</button>
+      </div>
       <div class="hero">
         <div>
           <h1>
@@ -179,10 +200,19 @@ onMounted(start)
           <p v-if="tab === 3">
             Dữ liệu mô phỏng cố định · 24 lô · 200 đơn hàng · 216 lịch đã kiểm tra
           </p>
-          <p v-if="tab === 2">Mỗi lần lập lịch và mô phỏng đều được lưu riêng trên máy này.</p>
+          <p v-if="tab === 2">
+            {{
+              pages
+                ? 'Mỗi lần lập lịch và mô phỏng được giữ trong thẻ này. Đóng thẻ để kết thúc phiên.'
+                : 'Mỗi lần lập lịch và mô phỏng đều được lưu riêng trên máy này.'
+            }}
+          </p>
         </div>
         <div v-if="tab === 0" class="row wrap">
-          <a class="btn" :href="'/api/runs/' + run.id + '/schedule.csv?policy=' + selected"
+          <button class="btn" v-if="pages" @click="csv">
+            <ArrowDownToLine :size="17" />Xuất CSV
+          </button>
+          <a v-else class="btn" :href="'/api/runs/' + run.id + '/schedule.csv?policy=' + selected"
             ><ArrowDownToLine :size="17" />Xuất CSV</a
           >
           <button v-if="run.parent" class="btn" @click="verify">
@@ -333,12 +363,20 @@ onMounted(start)
             </div>
             <p v-if="error" class="danger" role="alert">{{ error }}</p>
             <button class="btn primary" :disabled="busy">
-              <Sparkles :size="16" />{{ busy ? 'Đang so sánh…' : 'Xếp lại lịch' }}
+              <Sparkles :size="16" />{{
+                busy
+                  ? pages
+                    ? 'Đang tính, lần đầu cần tải bộ giải…'
+                    : 'Đang so sánh…'
+                  : 'Xếp lại lịch'
+              }}
             </button>
           </div>
         </form>
       </dialog>
     </template>
-    <div v-if="busy" class="loading"><LoaderCircle :size="20" />Đang xử lý…</div>
+    <div v-if="busy" class="loading">
+      <LoaderCircle :size="20" />{{ pages && run ? 'Đang tính trên trình duyệt…' : 'Đang xử lý…' }}
+    </div>
   </main>
 </template>

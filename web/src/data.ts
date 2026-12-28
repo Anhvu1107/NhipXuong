@@ -102,7 +102,10 @@ export interface Summary {
   cost: number
 }
 
+export const pages = import.meta.env.MODE === 'pages'
+export const studyFile = pages ? './study.csv' : '/api/study.csv'
 export async function request<T>(path: string, data?: unknown): Promise<T> {
+  if (pages) return (await import('./demo/session')).handle(path, data) as Promise<T>
   const resp = await fetch(
     '/api/' + path,
     data === undefined

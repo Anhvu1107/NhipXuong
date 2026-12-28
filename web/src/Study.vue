@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted } from 'vue'
 import { ArrowDownToLine } from '@lucide/vue'
-import { labels, type Policy } from './data'
+import { studyFile, labels, type Policy } from './data'
 const data = ref<Record<string, string>[]>([])
 const error = ref('')
 const size = ref('')
@@ -10,7 +10,7 @@ const selected = ref(15)
 const noisy = ref(false)
 onMounted(async () => {
   try {
-    const response = await fetch('/api/study.csv')
+    const response = await fetch(studyFile)
     if (!response.ok) throw new Error()
     // The internal study schema contains only codes, numeric fields and blanks.
     const [header, ...rows] = (await response.text()).trim().split(/\r?\n/)
@@ -75,7 +75,9 @@ const active = computed(() => series.value.find((v) => v.penalty === selected.va
             </select></label
           >
         </div>
-        <a class="btn" href="/api/study.csv"><ArrowDownToLine :size="16" />Tải dữ liệu gốc</a>
+        <a class="btn" :href="studyFile" download="study.csv"
+          ><ArrowDownToLine :size="16" />Tải dữ liệu gốc</a
+        >
       </div>
       <div class="panel-title">
         <h2>{{ table[0].n }} lịch gốc · {{ table[0].count }} đơn</h2>

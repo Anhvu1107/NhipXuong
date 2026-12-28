@@ -1,5 +1,9 @@
 # Nhịp Xưởng
 
+[![Dùng thử Nhịp Xưởng trên web](docs/demo.svg)](https://thaithanhpanel.shop/NhipXuong/)
+
+**[Mở bản dùng thử](https://thaithanhpanel.shop/NhipXuong/)** · Không cần tài khoản hay cài đặt. Chọn **Mô phỏng sự cố → Xếp lại lịch**, rồi thử **Ít đơn trễ** để xem đơn nào được ưu tiên. Lô mẫu được tính sẵn. Khi sửa lô hoặc báo hỏng máy, trình duyệt chạy CP-SAT trực tiếp. Lịch thử chỉ được giữ trong thẻ đang mở.
+
 **Điều độ sản xuất đa máy và tái lập lịch khi thiết bị hỏng** · Phiên bản 1.0
 
 [Video demo 77 giây](https://github.com/Anhvu1107/NhipXuong/releases/download/v1.0.0/NhipXuong-v1.0.0.mp4) · [Nghiệm thu 8 mốc](docs/DE-CUONG.md) · [Mô hình và API](docs/MO-HINH.md) · [Báo cáo thực nghiệm](docs/BAO-CAO.md) · [Kiểm thử](https://github.com/Anhvu1107/NhipXuong/actions/workflows/ci.yml)
@@ -14,6 +18,12 @@ Lúc 09:30, máy chấn U1 dừng một giờ khi đang làm đơn DH-108. Trong
 Cả hai phương án giữ phần đã làm. Đơn cuối của phương án thứ hai phải đợi lâu hơn. Mọi số liệu trong repo là **mô phỏng**. [Giả định nghiệp vụ](docs/NGHIEP-VU.md) chưa được xác nhận tại xưởng.
 
 ![Dừng U1 và tái lập lịch](docs/incident.png)
+
+## Bản web và bản cài trên máy
+
+Bản web chạy trên GitHub Pages. Lần đầu tính lịch mới, trình duyệt cần tải bộ giải WebAssembly. Dùng trình duyệt hiện đại và chỉ nhập dữ liệu mô phỏng. Có thể xuất JSON lô hoặc CSV lịch trước khi đóng thẻ. **Đặt lại bản mẫu** xóa lịch của phiên hiện tại. [Chi tiết triển khai](docs/WEB.md).
+
+Bản cài trên máy sử dụng FastAPI, OR-Tools Python và SQLite để lưu lịch lâu dài.
 
 ## Chạy trên Windows
 
@@ -86,6 +96,6 @@ uv run --frozen python -m scripts.report results.csv --chart results.svg
 
 Lệnh `uv run --frozen python -m scripts.demo` quay lại kịch bản trình diễn có phụ đề vào `recordings/NhipXuong.webm`. Các bài thử trình duyệt và video dùng cơ sở dữ liệu tạm. [CI](.github/workflows/ci.yml) chạy kiểm thử và dựng giao diện trên Ubuntu.
 
-## Phạm vi sử dụng
+## Phạm vi bản cài trên máy
 
 Một người dùng tại một máy. Lịch và đầu vào được lưu cục bộ trong `data/history.sqlite3` hoặc tệp do biến `NHIP_DB` chỉ định. Có thể đọc lịch phiên bản 0.1, các lựa chọn mới chỉ xuất hiện đầy đủ khi lập lịch mới. Chưa có phân quyền, kết nối thiết bị, ràng buộc nhân công, thời gian đổi khuôn hoặc dự báo giờ sửa máy. Chỉ chạy trên loopback. Không gửi dữ liệu nhận diện khách hàng vào repo công khai.

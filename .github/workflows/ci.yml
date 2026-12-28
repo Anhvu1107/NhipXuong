@@ -1,5 +1,5 @@
 name: Verify
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -29,3 +29,31 @@ jobs:
         run: |
           uv run --frozen playwright install --with-deps chromium --only-shell
           uv run --frozen python -m scripts.smoke
+      - name: Build and verify the static demo under the project path
+        run: |
+          npm --prefix web run build:pages
+          uv run --frozen python -m scripts.pages
+          uv run --frozen python -m scripts.check_pages
+      - name: Package only the public browser build
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: web/site
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: nhipxuong-pages
+      cancel-in-progress: false
+    steps:
+      - name: Publish the tested demo
+        id: deployment
+        uses: actions/deploy-pages@v4

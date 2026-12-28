@@ -5,12 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc --noEmit && vite build"
+    "build": "vue-tsc --noEmit && vite build",
+    "build:pages": "vue-tsc --noEmit && vite build --mode pages --base ./ --outDir site"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^5.2.0",
     "@lucide/vue": "^1.96.0",
-    "vue": "^3.5.20"
+    "cp-sat-wasm": "2.2.2",
+    "vue": "^3.5.20",
+    "zod": "4.3.6"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.1",

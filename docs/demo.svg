@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="245" height="48" viewBox="0 0 245 48" role="img" aria-label="Dùng thử trên web">
+  <rect width="245" height="48" rx="10" fill="#3456e7"/>
+  <g fill="white">
+    <path d="M19 14h16v5H19zM25 22h17v5H25zM19 30h20v5H19z"/>
+    <text x="54" y="30" font-family="Arial, sans-serif" font-size="17" font-weight="bold">Dùng thử trên web</text>
+  </g>
+  <path d="M212 30l12-12m0 10V18h-10" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/>
+</svg>
