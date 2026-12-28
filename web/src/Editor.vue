@@ -1,11 +1,26 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { Plus, Trash2, Download, Upload, Play, FileJson, RotateCcw } from '@lucide/vue'
-import { type Problem, type Job, time, download, request } from './data'
+import { type Problem, type Objective, type Job, time, download, request } from './data'
 const props = defineProps<{ source: Problem; busy: boolean }>()
-const emit = defineEmits<{ solve: [Problem, number]; error: [string] }>()
+const emit = defineEmits<{ solve: [Problem, number, Objective]; error: [string] }>()
 const draft = ref<Problem>(JSON.parse(JSON.stringify(props.source)))
 const budget = ref(1500)
+const priority = ref<Objective>('cost')
+const windows = ['shifts', 'breaks'] as const
+const periodNames = { shifts: 'Ca làm việc', breaks: 'Giờ nghỉ' }
+function clearWindows(){
+  draft.value.shifts = []
+  draft.value.breaks = []
+  draft.value.maintenance = []
+}
+function night() {
+  draft.value.shifts = [{ start: 840, duration: 480 }]
+  draft.value.breaks = [{ start: 1020, duration: 30 }]
+  draft.value.maintenance = [
+    { machine: Object.keys(draft.value.machines)[0], at: 900, duration: 30 },
+  ]
+}
 const index = ref(0)
 const curr = computed(() => draft.value.jobs[index.value])
 const file = ref<HTMLInputElement>()
@@ -50,7 +65,7 @@ async function importData() {
 }
 </script>
 <template>
-  <form class="panel editor" @submit.prevent="emit('solve', draft, budget)">
+  <form class="panel editor" @submit.prevent="emit('solve', draft, budget, priority)">
     <div class="panel-title">
       <h2>Thiết lập lô hàng</h2>
       <div class="row wrap">
@@ -67,17 +82,138 @@ async function importData() {
     <div class="inputs main-inputs">
       <label>Tên lô<input v-model.trim="draft.name" maxlength="60" required /></label>
       <label
-        >Thời gian tìm kiếm<select v-model="budget">
+        >Giới hạn mỗi chế độ<select v-model="budget">
           <option :value="500">0,5 giây</option>
           <option :value="1500">1,5 giây</option>
           <option :value="5000">5 giây</option>
           <option :value="10000">10 giây</option>
         </select></label
       >
+      <label
+        >Chốt lịch theo<select v-model="priority">
+          <option value="cost">Điểm thấp nhất</option>
+          <option value="late_jobs">Ít đơn trễ trước</option>
+        </select></label
+      >
       <button type="submit" class="btn primary" :disabled="busy">
         <Play :size="16" />Lập lịch mới
       </button>
     </div>
+    <details class="calendar">
+      <summary>
+        Ca làm việc, giờ nghỉ và bảo trì
+        <span
+          >{{ draft.shifts.length ? draft.shifts.length + ' ca' : '24 giờ' }} ·
+          {{ draft.breaks.length }} giờ nghỉ · {{ draft.maintenance.length }} lần bảo trì</span
+        >
+      </summary>
+      <div class="cal-body">
+        <div class="row wrap">
+          <button class="btn" type="button" @click="night">Mẫu ca đêm</button
+          ><button
+            class="btn"
+            type="button"
+            @click="clearWindows"
+          >
+            Làm liên tục
+          </button>
+        </div>
+        <p class="hint">
+          Các mốc là phút từ 08:00 ngày đầu. Ca và giờ nghỉ lặp mỗi ngày, bảo trì chỉ diễn ra một
+          lần. Khi không khai báo ca, xưởng làm liên tục.
+        </p>
+        <div class="cal-cols">
+          <section v-for="k in windows" :key="k">
+            <h3>{{ periodNames[k] }}</h3>
+            <div v-for="(w, i) in draft[k]" :key="i" class="period">
+              <div class="inputs">
+                <label
+                  >Bắt đầu<input type="number" required min="0" max="1439" v-model.number="w.start"
+                /></label>
+                <label
+                  >Số phút<input
+                    type="number"
+                    required
+                    min="1"
+                    max="1440"
+                    v-model.number="w.duration"
+                /></label>
+                <button
+                  type="button"
+                  class="icon"
+                  aria-label="Xóa khoảng"
+                  @click="draft[k].splice(i, 1)"
+                >
+                  <Trash2 :size="15" />
+                </button>
+              </div>
+              {{ time(Number(w.start)) }} – {{ time(Number(w.start) + Number(w.duration)) }}
+            </div>
+            <button
+              type="button"
+              class="text-btn"
+              :disabled="draft[k].length >= 8"
+              @click="
+                draft[k].push({
+                  start: k === 'shifts' ? 0 : 240,
+                  duration: k === 'shifts' ? 540 : 60,
+                })
+              "
+            >
+              <Plus :size="15" />Thêm {{ periodNames[k].toLowerCase() }}
+            </button>
+          </section>
+          <section>
+            <h3>Bảo trì máy</h3>
+            <div v-for="(w, i) in draft.maintenance" :key="i" class="period">
+              <label
+                >Chọn máy<select v-model="w.machine">
+                  <option v-for="(n, m) in draft.machines" :key="m" :value="m">
+                    {{ m }} · {{ n }}
+                  </option>
+                </select></label
+              >
+              <div class="inputs">
+                <label
+                  >Bắt đầu<input type="number" min="0" max="10080" required v-model.number="w.at"
+                /></label>
+                <label
+                  >Số phút<input
+                    type="number"
+                    min="1"
+                    max="1440"
+                    required
+                    v-model.number="w.duration"
+                /></label>
+                <button
+                  type="button"
+                  class="icon"
+                  aria-label="Xóa bảo trì"
+                  @click="draft.maintenance.splice(i, 1)"
+                >
+                  <Trash2 :size="15" />
+                </button>
+              </div>
+              {{ time(Number(w.at)) }} – {{ time(Number(w.at) + Number(w.duration)) }}
+            </div>
+            <button
+              type="button"
+              class="text-btn"
+              :disabled="draft.maintenance.length >= 30"
+              @click="
+                draft.maintenance.push({
+                  at: 90,
+                  duration: 30,
+                  machine: Object.keys(draft.machines)[0],
+                })
+              "
+            >
+              <Plus :size="15" />Thêm bảo trì
+            </button>
+          </section>
+        </div>
+      </div>
+    </details>
     <div class="edit-body">
       <aside>
         <button

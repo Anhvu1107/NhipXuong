@@ -121,6 +121,14 @@ def make_app(db: Path) -> FastAPI:
             c.execute("INSERT INTO decisions VALUES (?,?)", (r.id, log.model_dump_json()))
         return r
 
+    @api.get("/api/study.csv")
+    def study():
+        return Response(
+            (ROOT / "docs/study.csv").read_bytes(),
+            media_type="text/csv",
+            headers={"Content-Disposition": 'attachment; filename="study.csv"'},
+        )
+
     @api.get("/api/example")
     def example() -> Problem:
         return sample()

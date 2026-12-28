@@ -13,15 +13,49 @@ import {
   ChevronRight,
   TriangleAlert,
 } from '@lucide/vue'
-import { type Run, type Task, time, palette } from './data'
-const props = defineProps<{ run: Run; parent?: Run; edd: boolean }>()
-const emit = defineEmits<{ select: [boolean] }>()
+import { bands, active } from './timeline'
+import { type Policy, type Plan, labels, type Run, type Task, time, palette } from './data'
+const props = defineProps<{ run: Run; parent?: Run; selected: Policy }>()
+const emit = defineEmits<{ select: [Policy] }>()
 const focus = ref('')
 const zoom = ref(1)
 const p = computed(() => props.run.problem)
 const r = computed(() => props.run.result)
 const e = computed(() => props.run.incident)
-const plan = computed(() => (props.edd ? r.value.baseline : r.value.optimized))
+const edd = computed(() => props.selected === 'edd')
+const policies = computed(() => {
+  const result = r.value
+  const options: [Policy, Plan | null][] = [
+    ['cost', result.weighted_search?.plan ?? result.optimized],
+    ['late_jobs', result.late_first?.plan ?? null],
+    ['edd', result.baseline],
+    ['spt', result.spt],
+    ['repair', result.repair],
+  ]
+  return options.flatMap(([key, plan]) => (plan ? [{ key, plan, label: labels[key] }] : []))
+})
+const plan = computed(
+  () => policies.value.find((x) => x.key === props.selected)?.plan ?? r.value.optimized,
+)
+const search = computed(() =>
+  props.selected === 'late_jobs'
+    ? r.value.late_first
+    : props.selected === 'cost'
+      ? r.value.weighted_search
+      : null,
+)
+const heuristic = computed(() => ['edd', 'spt', 'repair'].includes(props.selected))
+const phaseName: Record<string, string> = {
+  OPTIMAL: 'tối ưu',
+  FEASIBLE: 'khả thi',
+  SKIPPED: 'bỏ qua',
+  UNKNOWN: 'hết giờ',
+}
+const closed = computed(() =>
+  Object.fromEntries(
+    Object.keys(p.value.machines).map((m) => [m, bands(props.run, m, columns.value * unit.value)]),
+  ),
+)
 const items = computed(() => plan.value.tasks)
 const current = computed(() => plan.value.metrics)
 const base = computed(() => r.value.baseline.metrics)
@@ -31,13 +65,12 @@ const status = computed(
       OPTIMAL: 'Đã chứng minh tối ưu',
       FEASIBLE: 'Có nghiệm khả thi',
       FALLBACK: 'Dùng lịch tham chiếu',
-    })[r.value.status],
+    })[search.value?.status ?? r.value.status],
 )
 const maxTime = computed(() =>
   Math.max(
-    r.value.optimized.metrics.makespan,
-    base.value.makespan,
-    e.value ? e.value.at + e.value.duration : 0,
+    ...policies.value.map((x) => x.plan.metrics.makespan),
+    ...props.run.events.map((x) => x.at + x.duration),
   ),
 )
 const unit = computed(
@@ -86,13 +119,7 @@ function toggle(id: string) {
   focus.value = focus.value === id ? '' : id
 }
 function pieces(t: Task) {
-  const event = e.value
-  if (event && t.machine === event.machine && t.start < event.at && t.end > event.at)
-    return [
-      [t.start, event.at],
-      [event.at + event.duration, t.end],
-    ]
-  return [[t.start, t.end]]
+  return active(t, closed.value[t.machine])
 }
 function describe(t: Task) {
   return (
@@ -167,8 +194,8 @@ watch(
   </section>
   <details v-if="parent && differences.length" class="panel differences">
     <summary>
-      <ChevronRight :size="16" />Đối chiếu với lịch gốc · {{ differences.length }} công đoạn bị ảnh
-      hưởng
+      <ChevronRight :size="16" />Đối chiếu với lịch trước · {{ differences.length }} công đoạn bị
+      ảnh hưởng
     </summary>
     <div class="scroll">
       <table>
@@ -220,9 +247,13 @@ watch(
       <h2>Phân bổ máy</h2>
       <div class="row actions">
         <div class="switch">
-          <button :class="{ active: !edd }" @click="emit('select', false)">CP-SAT</button>
-          <button :class="{ active: edd }" @click="emit('select', true)">
-            Ưu tiên hạn giao (EDD)
+          <button
+            v-for="opt in policies"
+            :key="opt.key"
+            :class="{ active: selected === opt.key }"
+            @click="emit('select', opt.key)"
+          >
+            {{ opt.label }}
           </button>
         </div>
         <div class="row zoom">
@@ -293,12 +324,13 @@ watch(
               </button>
             </template>
             <div
-              v-if="e && m === e.machine"
-              class="stop"
-              :style="{ left: pct(e.at), width: pct(e.duration) }"
-              :title="'Dừng ' + e.duration + ' phút'"
+              v-for="(band, i) in closed[m]"
+              :key="i"
+              :class="['band', band.kind]"
+              :style="{ left: pct(band.a), width: pct(band.b - band.a) }"
+              :title="band.title + ' · ' + time(band.a) + ' – ' + time(band.b)"
             >
-              Dừng máy
+              {{ band.title }}
             </div>
             <div v-if="e" class="mark" :style="{ left: pct(e.at) }"></div>
           </div>
@@ -332,18 +364,79 @@ watch(
     </div>
   </section>
   <div class="solver">
-    <span class="row"><BadgeCheck :size="17" />{{ edd ? 'Quy tắc EDD' : status }}</span>
-    <span v-if="!edd">Cận dưới {{ r.lower_bound }} · {{ r.elapsed_ms }} ms</span>
-    <span v-else>Chọn việc chạy được sớm nhất, ưu tiên hạn gần.</span>
+    <span class="row"><BadgeCheck :size="17" />{{ heuristic ? labels[selected] : status }}</span>
+    <span v-if="search"
+      ><template v-for="(phase, i) in search.phases" :key="i"
+        >{{ i ? ' · ' : '' }}{{ phase.objective === 'cost' ? 'Điểm' : 'Đơn trễ' }} ·
+        {{ phaseName[phase.status] }} · cận {{ phase.bound }} · {{ phase.elapsed_ms }} ms</template
+      ></span
+    >
+    <span v-else-if="heuristic">{{
+      selected === 'repair'
+        ? 'Giữ máy và thứ tự, chỉ dời muộn khi cần.'
+        : selected === 'spt'
+          ? 'Khi cùng giờ, ưu tiên việc có thời lượng ngắn nhất.'
+          : 'Khi cùng giờ, ưu tiên đơn đến hạn trước.'
+    }}</span>
+    <span v-else>Cận dưới {{ r.lower_bound }} · {{ r.elapsed_ms }} ms</span>
     <details>
       <summary><Info :size="15" /> Cách tính điểm</summary>
       <p>
         Điểm càng thấp càng tốt. Mỗi phút trễ nhân hệ số ưu tiên của đơn và nhân 10. Cộng thêm số
-        phút từ đầu ca đến khi xong lô và 15 điểm mỗi lần đổi máy hoặc giờ bắt đầu của một công đoạn
-        chưa chạy. Tải máy là tỷ lệ thời gian gia công trên thời gian hoàn tất lô.
+        phút từ đầu ca đến khi xong lô và {{ r.penalty }} điểm mỗi lần đổi máy hoặc giờ bắt đầu của
+        một công đoạn chưa chạy. Tải máy là tỷ lệ thời gian gia công trên thời gian hoàn tất lô.
       </p>
     </details>
   </div>
+  <section class="panel compare">
+    <div class="panel-title">
+      <h2>So sánh phương án</h2>
+      <span class="subtle">Đã chốt · {{ labels[r.priority] }}</span>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Phương án</th>
+            <th>Đơn trễ</th>
+            <th>Trễ (phút)</th>
+            <th>Trễ có trọng số</th>
+            <th>Đổi máy</th>
+            <th>Đổi giờ</th>
+            <th>Đổi bất kỳ</th>
+            <th>Điểm</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="opt in policies" :key="opt.key" :class="{ picked: opt.key === selected }">
+            <td>
+              <button
+                class="text-btn"
+                @click="emit('select', opt.key)"
+                :aria-label="'Xem ' + opt.label"
+              >
+                {{ opt.label }}
+              </button>
+            </td>
+            <td
+              v-for="n in [
+                'late_jobs',
+                'tardiness',
+                'weighted',
+                'switches',
+                'shifts',
+                'changes',
+                'cost',
+              ] as const"
+              :key="n"
+            >
+              {{ opt.plan.metrics[n] }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
   <section class="panel">
     <div class="panel-title">
       <h2>Tiến độ đơn hàng</h2>

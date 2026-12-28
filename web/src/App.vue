@@ -2,6 +2,7 @@
 import { ref, onMounted, computed } from 'vue'
 import {
   ChartGantt,
+  ChartColumn,
   Database,
   History,
   BookOpen,
@@ -14,21 +15,40 @@ import {
   LoaderCircle,
   ArrowRight,
 } from '@lucide/vue'
-import { type Run, type Summary, type Problem, request, time } from './data'
+import {
+  type Run,
+  type Summary,
+  type Replay,
+  type Policy,
+  type Objective,
+  type Problem,
+  request,
+  time,
+} from './data'
 import Board from './Board.vue'
+import Study from './Study.vue'
 import Editor from './Editor.vue'
 
 const nav = [
   { icon: ChartGantt, name: 'Điều độ' },
   { icon: Database, name: 'Dữ liệu lô' },
   { icon: History, name: 'Lịch sử' },
+  { icon: ChartColumn, name: 'Thực nghiệm' },
 ]
 const tab = ref(0)
 const run = ref<Run>()
 const parent = ref<Run>()
 const error = ref('')
 const busy = ref(false)
-const edd = ref(false)
+const selected = ref<Policy>('cost')
+const priority = ref<Objective>('cost')
+const penalty = ref(15)
+const replay = ref<Replay>()
+function verify() {
+  void execute(async () => {
+    replay.value = await request<Replay>('runs/' + run.value!.id + '/replay')
+  })
+}
 const modal = ref<HTMLDialogElement>()
 const machine = ref('')
 const at = ref(90)
@@ -52,13 +72,15 @@ async function show(path: string, data?: unknown) {
   const next = await request<Run>(path, data)
   parent.value = next.parent ? await request<Run>('runs/' + next.parent) : undefined
   run.value = next
-  edd.value = false
+  selected.value = priority.value = next.result.priority
+  penalty.value = next.result.penalty
+  replay.value = undefined
   tab.value = 0
   modal.value?.close()
   window.scrollTo(0, 0)
 }
-function solve(problem: Problem, ms: number) {
-  void execute(() => show('runs', { problem, budget_ms: ms }))
+function solve(problem: Problem, ms: number, mode: Objective) {
+  void execute(() => show('runs', { problem, budget_ms: ms, priority: mode }))
 }
 function open(id: string) {
   void execute(() => show('runs/' + id))
@@ -74,12 +96,19 @@ function go(i: number) {
 }
 function incident() {
   if (!p.value || !run.value) return
-  at.value = Math.min(90, Math.floor(run.value.result.optimized.metrics.makespan / 2))
+  const limit = run.value.result.optimized.metrics.makespan
+  const previous = run.value.incident
+  at.value = previous ? Math.min(limit - 1, previous.at + 30) : Math.min(90, Math.floor(limit / 2))
+  priority.value = run.value.result.priority
+  penalty.value = run.value.result.penalty
   duration.value = 60
   machine.value = Object.keys(p.value.machines).includes('U1')
     ? 'U1'
     : Object.keys(p.value.machines)[0]
   error.value = ''
+  if (previous)
+    machine.value =
+      Object.keys(p.value.machines).find((m) => m !== previous.machine) ?? previous.machine
   modal.value?.showModal()
 }
 function reschedule() {
@@ -87,6 +116,8 @@ function reschedule() {
     show('runs/' + run.value!.id + '/incident', {
       incident: { machine: machine.value, at: at.value, duration: duration.value },
       budget_ms: run.value!.result.budget_ms,
+      priority: priority.value,
+      penalty: penalty.value,
     }),
   )
 }
@@ -135,7 +166,9 @@ onMounted(start)
     <template v-if="run && p">
       <div class="hero">
         <div>
-          <h1>{{ ['Lịch sản xuất', 'Dữ liệu lô', 'Lịch sử lập lịch'][tab] }}</h1>
+          <h1>
+            {{ ['Lịch sản xuất', 'Dữ liệu lô', 'Lịch sử lập lịch', 'So sánh chính sách'][tab] }}
+          </h1>
           <p v-if="tab === 0">
             {{ p.name }} <span> / </span> {{ p.jobs.length }} đơn hàng <span> / </span>
             {{ run.result.optimized.tasks.length }} công đoạn
@@ -143,22 +176,58 @@ onMounted(start)
           <p v-if="tab === 1">
             Lập lịch từ bản sao của lô hiện tại. Lịch cũ vẫn được lưu trong lịch sử.
           </p>
+          <p v-if="tab === 3">
+            Dữ liệu mô phỏng cố định · 24 lô · 200 đơn hàng · 216 lịch đã kiểm tra
+          </p>
           <p v-if="tab === 2">Mỗi lần lập lịch và mô phỏng đều được lưu riêng trên máy này.</p>
         </div>
         <div v-if="tab === 0" class="row wrap">
-          <a class="btn" :href="'/api/runs/' + run.id + '/schedule.csv?baseline=' + edd"
+          <a class="btn" :href="'/api/runs/' + run.id + '/schedule.csv?policy=' + selected"
             ><ArrowDownToLine :size="17" />Xuất CSV</a
           >
-          <button v-if="!run.parent" class="btn primary" @click="incident">
+          <button v-if="run.parent" class="btn" @click="verify">
+            <History :size="16" />Phát lại nhật ký
+          </button>
+          <button class="btn primary" @click="incident">
             <TriangleAlert :size="17" />Mô phỏng sự cố
           </button>
-          <button v-else class="btn primary" @click="open(run.parent)">
-            Về lịch gốc <ArrowRight :size="16" />
+          <button v-if="run.parent" class="btn" @click="open(run.parent)">
+            {{ run.events.length === 1 ? 'Về lịch gốc' : 'Về lịch trước' }}
+            <ArrowRight :size="16" />
           </button>
         </div>
       </div>
-      <Board v-if="tab === 0" :run="run" :parent="parent" :edd="edd" @select="edd = $event" />
+      <section v-if="replay && tab === 0" class="panel trail">
+        <div class="panel-title">
+          <h2>Đã khôi phục đúng lịch từ {{ replay.steps.length }} phiên bản</h2>
+          <button class="icon" aria-label="Đóng nhật ký" @click="replay = undefined">
+            <X :size="16" />
+          </button>
+        </div>
+        <div class="trail-items">
+          <button v-for="(entry, i) in replay.steps" :key="entry.id" @click="open(entry.id)">
+            <b
+              >{{ i + 1 }} ·
+              {{
+                entry.incident
+                  ? entry.incident.machine + ' dừng lúc ' + time(entry.incident.at)
+                  : 'Lịch gốc'
+              }}</b
+            ><span
+              >{{ entry.metrics.late_jobs }} đơn trễ · {{ entry.metrics.changes }} thay đổi</span
+            >
+          </button>
+        </div>
+      </section>
+      <Board
+        v-if="tab === 0"
+        :run="run"
+        :parent="parent"
+        :selected="selected"
+        @select="selected = $event"
+      />
       <Editor v-if="tab === 1" :source="p" :busy="busy" @solve="solve" @error="error = $event" />
+      <Study v-if="tab === 3" />
       <section v-if="tab === 2" class="panel">
         <div class="scroll">
           <table>
@@ -218,8 +287,8 @@ onMounted(start)
           </div>
           <div class="modal-body">
             <p>
-              Từ lịch CP-SAT hiện tại, giữ nguyên phần đã làm và tiếp tục công đoạn bị ngắt khi máy
-              hoạt động trở lại.
+              Dùng lịch đã chốt ({{ run.result.priority === 'cost' ? 'CP-SAT' : 'Ít đơn trễ' }}).
+              Công đoạn bị ngắt tiếp tục khi máy hoạt động trở lại.
             </p>
             <label
               >Máy gặp sự cố<select v-model="machine">
@@ -233,7 +302,7 @@ onMounted(start)
                 >Phút từ đầu ca<input
                   v-model.number="at"
                   type="number"
-                  min="0"
+                  :min="run.incident?.at ?? 0"
                   required
                   :max="run.result.optimized.metrics.makespan - 1"
               /></label>
@@ -246,13 +315,25 @@ onMounted(start)
                   required
               /></label>
             </div>
+            <div class="inputs">
+              <label
+                >Chốt lịch mới theo<select v-model="priority">
+                  <option value="cost">Điểm thấp nhất</option>
+                  <option value="late_jobs">Ít đơn trễ trước</option>
+                </select></label
+              ><label
+                >Phạt mỗi thay đổi<select v-model="penalty">
+                  <option v-for="n in [0, 5, 15, 50, 100]" :key="n" :value="n">{{ n }} điểm</option>
+                </select></label
+              >
+            </div>
             <div class="alert-line">
               <TriangleAlert :size="17" />Thời gian dừng {{ time(Number(at)) }} –
               {{ time(Number(at) + Number(duration)) }}
             </div>
             <p v-if="error" class="danger" role="alert">{{ error }}</p>
             <button class="btn primary" :disabled="busy">
-              <Sparkles :size="16" />Xếp lại lịch
+              <Sparkles :size="16" />{{ busy ? 'Đang so sánh…' : 'Xếp lại lịch' }}
             </button>
           </div>
         </form>

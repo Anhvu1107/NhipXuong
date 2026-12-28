@@ -10,7 +10,14 @@ export interface Job {
   release: number
   steps: Step[]
 }
+export interface Period {
+  start: number
+  duration: number
+}
 export interface Problem {
+  shifts: Period[]
+  breaks: Period[]
+  maintenance: EventInfo[]
   name: string
   machines: Record<string, string>
   jobs: Job[]
@@ -34,17 +41,51 @@ export interface Plan {
     late_jobs: number
     tardiness: number
     weighted: number
+    switches: number
+    shifts: number
     changes: number
     cost: number
   }
 }
+export type Objective = 'cost' | 'late_jobs'
+export type Policy = Objective | 'spt' | 'repair' | 'edd'
+export interface Phase {
+  status: string
+  bound: number
+  elapsed_ms: number
+  objective: Objective
+}
+export interface Search {
+  plan: Plan
+  status: 'OPTIMAL' | 'FEASIBLE' | 'FALLBACK'
+  phases: Phase[]
+}
+export interface Replay {
+  verified: boolean
+  plan: Plan
+  steps: { id: string; incident: EventInfo | null; changes: number; metrics: Plan['metrics'] }[]
+}
+export const labels: Record<Policy, string> = {
+  cost: 'CP-SAT',
+  late_jobs: 'Ít đơn trễ',
+  spt: 'Việc ngắn (SPT)',
+  repair: 'Giữ thứ tự',
+  edd: 'Ưu tiên hạn giao (EDD)',
+}
 export interface Run {
+  events: EventInfo[]
   id: string
   created: string
   parent: string | null
   problem: Problem
   incident: EventInfo | null
   result: {
+    priority: Objective
+    penalty: number
+    weighted_search: Search | null
+    late_first: Search | null
+    spt: Plan | null
+    repair: Plan | null
     baseline: Plan
     optimized: Plan
     status: 'OPTIMAL' | 'FEASIBLE' | 'FALLBACK'
