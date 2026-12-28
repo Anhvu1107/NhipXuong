@@ -11,3 +11,5 @@ __pycache__/
 data/
 coverage/
 .DS_Store
+results*.csv
+recordings/
