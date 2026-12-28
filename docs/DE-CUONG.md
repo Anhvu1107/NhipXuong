@@ -1,45 +1,46 @@
-# Đề cương phát triển trong 8 tuần
+# Đối chiếu 8 mốc và kịch bản bảo vệ
 
-**Tên đề tài đề xuất** — Nghiên cứu và xây dựng hệ thống điều độ sản xuất linh hoạt đa máy có xét sự cố thiết bị và độ ổn định của lịch.
+**Đề tài** — Nghiên cứu và xây dựng hệ thống điều độ sản xuất linh hoạt đa máy có xét sự cố thiết bị và độ ổn định của lịch.
 
-**Người dùng chính** là điều độ viên xưởng gia công. Người này cần biết đơn nào có nguy cơ trễ, máy nào có thể thay thế và thay đổi nào phải thông báo cho tổ sản xuất. Đầu ra dự kiến gồm phần mềm, bộ dữ liệu ẩn danh, báo cáo thực nghiệm tái lập được và bản giải trình các giả định đã xác nhận với xưởng.
+Đây là bảng đối chiếu theo đề cương tám tuần. Các mốc mô tả phạm vi công việc, không phải nhật ký cho thấy đã làm việc tám tuần tại một doanh nghiệp. Theo lựa chọn của người dùng, bước khảo sát và đối chiếu thực địa dùng quy trình giả định và dữ liệu mô phỏng. [Đề cương ban đầu](https://github.com/Anhvu1107/NhipXuong/blob/6b9fb290948771b0203f3b80029770f6e4b77d89/docs/DE-CUONG.md) được giữ trong lịch sử Git.
 
-**Bản hiện tại** có hai phương án EDD và CP-SAT, một sự cố mỗi nhánh, kiểm định lịch, giao diện, lưu lịch sử và 60 kịch bản tổng hợp. Các mục bên dưới là phần phát triển tiếp theo. Hãy ghi riêng những thay đổi tự triển khai và kết quả thu thập ngoài thực tế.
+| Mốc | Kết quả | Bằng chứng |
+| --- | --- | --- |
+| 1. Nghiệp vụ | Đã mô hình hóa quy trình, từ điển, quy tắc tạm dừng và tiếp tục. Chưa xác nhận tại xưởng. | [Quy trình và giả định](NGHIEP-VU.md) |
+| 2. Tối ưu hai lượt | Trước tiên giảm số đơn trễ, sau khi chứng minh tối ưu mới khóa và giảm điểm. Kiểm tra mốc đúng hạn, trễ một phút, hết giờ và 12 lô vét cạn. | [Mã giải](../factory/engine.py), [kiểm thử](../tests/test_engine.py) |
+| 3. Chính sách điều độ | EDD, SPT, chỉ dời muộn theo thứ tự cũ, CP-SAT theo điểm và CP-SAT hai lượt trên cùng lịch cha. | [So sánh](BAO-CAO.md), bảng trên trang Điều độ |
+| 4. Lịch máy | Ca lặp hằng ngày, nghỉ, qua đêm và bảo trì theo máy. | [Lịch](../factory/calendar.py), [kiểm thử](../tests/test_calendar.py) |
+| 5. Sự cố nối tiếp | Nhật ký thay đổi, phát lại chính xác, nhiều máy hỏng, cùng máy dừng tiếp, từ chối sự kiện đảo thứ tự. | [Nhật ký](../factory/journal.py), [kiểm thử sau khi mở lại](../tests/test_api.py) |
+| 6. Phí thay đổi | Năm mức 0, 5, 15, 50, 100 cùng dữ liệu đầu vào, biểu đồ và trường hợp bất lợi. | [Biểu đồ](tradeoff.svg), [lịch gốc](../examples/decisions.json), [CSV](study.csv) |
+| 7. Kiểm chứng | Mô phỏng 200 đơn, đối chiếu với quy tắc giữ thứ tự, nhiễu thời lượng, báo cáo sai lệch, phân vị 95 và cận tối ưu. Chưa có lịch thủ công do xưởng cung cấp. | [Báo cáo](BAO-CAO.md), [bộ chạy](../scripts/study.py) |
+| 8. Phát hành | Hướng dẫn clone, kiểm thử trình duyệt, video thao tác, kịch bản phản biện và giới hạn. | [Phiên bản 1.0](https://github.com/Anhvu1107/NhipXuong/releases/tag/v1.0.0), [CI](https://github.com/Anhvu1107/NhipXuong/actions/workflows/ci.yml) |
 
-## Việc đầu tiên — giảm số đơn trễ hay giảm số phút trễ?
+## Diễn tập bảo vệ trong 7 phút
 
-Mở một nhánh `feature/late-orders-first`. Chạy lại phản ví dụ bằng lệnh sau.
+| Thời gian | Cách trình bày |
+| --- | --- |
+| 0–1 phút | Đặt câu hỏi một máy chấn hỏng có làm lỡ hạn cả lô hay không. Chỉ ra phần đã làm và phần còn được phép thay đổi. |
+| 1–2 phút | Dùng lô 12, cho xem EDD và lịch CP-SAT đầu ca. Giải thích vì sao phải chọn cả máy lẫn thứ tự chạy. |
+| 2–3 phút | Dừng U1 từ 09:30 đến 10:30. Tìm hai đoạn DH-108, mở đối chiếu và kiểm tra thời gian ngừng không tính vào CSV. |
+| 3–4 phút | So sánh 2 đơn trễ tổng 20 phút với 1 đơn trễ 35 phút. Giải thích khi nào mỗi mục tiêu phù hợp. |
+| 4–5 phút | Thêm C1 lúc 10:00 rồi phát lại nhật ký. Đổi sang lô mẫu ca đêm để kiểm tra khoảng cấm. |
+| 5–6 phút | Trình diễn tab Thực nghiệm. Lọc theo cỡ lô, chuyển sang thời lượng dao động, chỉ ra trường hợp kết quả xấu đi. |
+| 6–7 phút | Nêu giới hạn thời gian tìm kiếm, giả định tiếp tục sau dừng máy, dữ liệu tổng hợp và kế hoạch kiểm định ngoài thực tế. |
+
+## Câu hỏi phản biện
+
+**Tại sao không tối ưu tất cả chỉ số cùng lúc?** Các chỉ số có thể mâu thuẫn. Với 5 đơn seed 11, phương án điểm thấp nhất là 3 đơn trễ tổng 15 phút, phương án ít đơn trễ là 1 đơn trễ 75 phút. Tái lập bằng lệnh sau.
 
 ```sh
-uv run python -c "from factory.samples import sample; from factory.engine import solve; r=solve(sample(11,5)); print(r.baseline.metrics); print(r.optimized.metrics)"
+uv run --frozen python -c "from factory.samples import sample; from factory.engine import solve; r=solve(sample(11,5)); print(r.optimized.metrics); print(r.late_first.plan.metrics)"
 ```
 
-Lịch hiện tại có 3 đơn trễ với tổng 15 phút. EDD có 2 đơn trễ với tổng 115 phút. Nếu mỗi lần giao muộn phát sinh một chuyến xe giao riêng, quản đốc có thể thích phương án thứ hai.
+**Làm gì nếu bộ giải hết giờ?** Giữ ứng viên hợp lệ tốt nhất theo đúng thứ tự ưu tiên. Nếu lượt một chưa chứng minh tối ưu thì không khóa kết quả như thể đã tối ưu. Phân biệt trạng thái từng lượt và cận dưới theo đúng đơn vị.
 
-1. Thêm biến nhị phân trễ cho từng đơn, bằng 1 khi và chỉ khi thời điểm hoàn thành vượt hạn. Viết kiểm thử cho hai trường hợp bằng hạn và muộn đúng 1 phút.
-2. Thêm chế độ giải hai lượt. Lượt một tối thiểu số đơn trễ. Khi đã chứng minh tối ưu, khóa con số đó rồi tối thiểu điểm cũ ở lượt hai với thời gian còn lại. Ghi rõ trạng thái nếu hết giờ ở từng lượt.
-3. Điều chỉnh ràng buộc chặn trên theo EDD trong [engine.py](../factory/engine.py). Chặn điểm cũ có thể vô tình loại lịch ít đơn trễ hơn. Giữ phương án tốt nhất đã biết theo cặp (số đơn trễ, điểm) khi không kịp giải lượt hai.
-4. Mở rộng bộ kiểm tra vét cạn và hiển thị hai kết quả cạnh nhau trên giao diện. **Điều kiện đạt** là khớp phép vét cạn trên 12 ca nhỏ, phản ví dụ có nhiều nhất 2 đơn trễ, lịch cũ vẫn mở được và không gắn nhãn tối ưu sai.
+**Vì sao có thể phát lại chính xác nếu tìm kiếm bị giới hạn thời gian?** Nhật ký lưu quyết định gán máy và thời điểm, không phụ thuộc việc bộ giải có tìm lại cùng nghiệm hay không. Điểm cuối mỗi bước được dựng lại theo thời lượng và lịch dừng.
 
-## Kế hoạch và tiêu chí nghiệm thu
+**Bộ kiểm tra có hoàn toàn độc lập không?** Kiểm tra viên không sử dụng biến, điểm hay trạng thái nội bộ của OR-Tools. Nó dùng chung phép hợp nhất khoảng thời gian với bộ lập lịch. Vì vậy cần kiểm tra trực tiếp khoảng cấm và nghiệm vét cạn trên bài nhỏ.
 
-| Tuần | Việc tự triển khai | Bằng chứng để bảo vệ |
-| --- | --- | --- |
-| 1 | Khảo sát quy trình thực tế. Xác minh có được tiếp tục công đoạn sau dừng máy hay phải làm lại. | Sơ đồ quy trình, từ điển dữ liệu, bảng giả định đã xác nhận và chưa xác nhận. |
-| 2 | Triển khai mục tiêu hai lượt ở trên. | Kiểm thử biên, kết quả vét cạn, bảng so sánh số đơn và phút trễ. |
-| 3 | Thêm quy tắc thời gian gia công ngắn nhất và phương án chỉ dời phần bị ảnh hưởng, giữ nguyên thứ tự máy. | So sánh bốn chính sách trên cùng lô, cùng lịch sử. |
-| 4 | Bổ sung ca làm việc, nghỉ giữa ca và bảo trì định trước. | Tạo lịch qua đêm và kiểm tra không giao việc trong khoảng cấm. |
-| 5 | Cho phép nhiều lần hỏng nối tiếp. Lưu sự kiện theo thời điểm và phục hồi trạng thái bằng cách chạy lại. | Kiểm thử hai máy hỏng chồng thời gian, một máy hỏng lần hai và sự kiện đến sai thứ tự. |
-| 6 | Thử các mức phạt đổi lịch 0, 5, 15, 50 và 100 trên cùng lịch gốc. | Đồ thị đánh đổi giữa số công đoạn phải đổi và độ trễ có trọng số. Báo cáo cả trường hợp bất lợi. |
-| 7 | Nếu được phép, nhập các lô thực đã bỏ thông tin khách hàng. Đối chiếu với lịch thủ công theo mốc ra quyết định thực tế. | Báo cáo độ lệch thời lượng, số đơn giao đúng hạn, khoảng cách tối ưu và thời gian p95. Tách riêng kết quả mô phỏng nếu chưa có dữ liệu thật. |
-| 8 | Chốt phiên bản, chạy thử từ bản clone mới, diễn tập bảo vệ. | Tag phát hành, hướng dẫn tái lập, video demo, giới hạn và danh sách đóng góp cá nhân. |
+## Phân định đóng góp
 
-## Quy tắc đánh giá
-
-Chốt trước ngưỡng thời gian tìm kiếm cho mỗi phương án. Tách các lô dùng để chọn trọng số ra khỏi các lô kiểm tra. Mỗi ca có sự cố cần một lịch gốc cố định, chia sẻ giữa mọi phương pháp. Báo cáo trung vị và phân vị 95 của thời gian xử lý, tỷ lệ nghiệm khả thi, số đơn trễ, tổng phút trễ, phút trễ có trọng số và số lần chuyển máy riêng với đổi giờ. Không so trực tiếp điểm giữa hai cấu hình dùng hệ số phạt khác nhau.
-
-## Ba câu hỏi hội đồng có thể đặt
-
-- **Vì sao cần bộ giải nếu đã có EDD?** Dùng lô 12 để chỉ ra lựa chọn máy có thể thay đổi khả năng hoàn thành toàn chuỗi. Dùng nhóm 5 đơn có sự cố để minh họa khi mức cải thiện nhỏ.
-- **Làm sao biết lịch dùng được?** Cố ý cho hai việc trùng máy, cho một việc chạy trước bước trước hoặc sửa phần đã làm. Chỉ rõ kiểm thử nào bác bỏ từng trường hợp.
-- **Khi nào được nói tối ưu?** Đọc trạng thái và cận dưới. Nếu chỉ có nghiệm khả thi, báo cáo điểm hiện tại, cận dưới và giới hạn thời gian. Trình bày những ràng buộc thực tế đã lược bỏ.
+Người dùng xác định yêu cầu đồ án, phạm vi tám mốc, lựa chọn dữ liệu mô phỏng và yêu cầu công khai. Codex đã triển khai mã, kiểm thử, chạy thử nghiệm, lập báo cáo và quay video theo yêu cầu. Không có khảo sát doanh nghiệp, dữ liệu khách hàng hay xác nhận của giảng viên. Khi dùng trong học phần, ghi đúng các phần tự thực hiện, công cụ đã dùng và quy định của cơ sở đào tạo.

@@ -1,3 +1,5 @@
+> **Kết quả lưu trữ của phiên bản 0.1.** Dùng commit `6b9fb29` nếu muốn tái lập đúng bộ giải cũ. Xem [báo cáo 1.0](BAO-CAO.md) cho bảng so sánh năm phương án.
+
 # So sánh lịch ưu tiên hạn giao và lịch CP-SAT
 
 **Câu hỏi nghiên cứu** — Trong cùng điều kiện máy, đơn hàng và lịch sử, mô hình có giảm được độ trễ trong 1 giây tìm kiếm hay không? Mức cải thiện có còn giữ được khi phải tôn trọng các công đoạn đã chạy?
