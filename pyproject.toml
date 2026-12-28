@@ -1,0 +1,21 @@
+[project]
+name = "nhipxuong"
+version = "0.1.0"
+description = "Event-driven flexible job shop scheduling with reproducible baselines"
+requires-python = ">=3.11,<3.14"
+dependencies = ["ortools==9.15.6755", "fastapi==0.136.3", "uvicorn==0.49.0"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8,<10",
+    "ruff>=0.12,<1",
+    "playwright==1.59.0",
+    "httpx2>=2.18.4",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100

@@ -1,0 +1,275 @@
+{
+  "name": "Xưởng cơ khí · Lô 12",
+  "machines": {
+    "C1": "Cắt laser 01",
+    "C2": "Cắt laser 02",
+    "U1": "Chấn CNC 01",
+    "U2": "Chấn CNC 02",
+    "H1": "Hàn MIG",
+    "S1": "Sơn phủ"
+  },
+  "jobs": [
+    {
+      "id": "DH-101",
+      "name": "Vỏ tủ điện",
+      "due": 290,
+      "release": 0,
+      "weight": 2,
+      "steps": [
+        {
+          "name": "Cắt",
+          "times": {
+            "C1": 60,
+            "C2": 60
+          }
+        },
+        {
+          "name": "Chấn",
+          "times": {
+            "U1": 65,
+            "U2": 80
+          }
+        },
+        {
+          "name": "Hàn",
+          "times": {
+            "H1": 35
+          }
+        },
+        {
+          "name": "Sơn",
+          "times": {
+            "S1": 25
+          }
+        }
+      ]
+    },
+    {
+      "id": "DH-102",
+      "name": "Khay cáp",
+      "due": 250,
+      "release": 0,
+      "weight": 1,
+      "steps": [
+        {
+          "name": "Cắt",
+          "times": {
+            "C1": 60,
+            "C2": 75
+          }
+        },
+        {
+          "name": "Chấn",
+          "times": {
+            "U1": 40,
+            "U2": 50
+          }
+        },
+        {
+          "name": "Hàn",
+          "times": {
+            "H1": 40
+          }
+        },
+        {
+          "name": "Sơn",
+          "times": {
+            "S1": 30
+          }
+        }
+      ]
+    },
+    {
+      "id": "DH-103",
+      "name": "Khung máy",
+      "due": 300,
+      "release": 0,
+      "weight": 2,
+      "steps": [
+        {
+          "name": "Cắt",
+          "times": {
+            "C1": 50,
+            "C2": 45
+          }
+        },
+        {
+          "name": "Chấn",
+          "times": {
+            "U1": 25,
+            "U2": 35
+          }
+        },
+        {
+          "name": "Sơn",
+          "times": {
+            "S1": 15
+          }
+        }
+      ]
+    },
+    {
+      "id": "DH-104",
+      "name": "Máng inox",
+      "due": 210,
+      "release": 0,
+      "weight": 1,
+      "steps": [
+        {
+          "name": "Cắt",
+          "times": {
+            "C1": 55,
+            "C2": 75
+          }
+        },
+        {
+          "name": "Chấn",
+          "times": {
+            "U1": 30,
+            "U2": 20
+          }
+        },
+        {
+          "name": "Sơn",
+          "times": {
+            "S1": 35
+          }
+        }
+      ]
+    },
+    {
+      "id": "DH-105",
+      "name": "Cánh cửa",
+      "due": 310,
+      "release": 0,
+      "weight": 1,
+      "steps": [
+        {
+          "name": "Cắt",
+          "times": {
+            "C1": 55,
+            "C2": 60
+          }
+        },
+        {
+          "name": "Chấn",
+          "times": {
+            "U1": 30,
+            "U2": 45
+          }
+        },
+        {
+          "name": "Hàn",
+          "times": {
+            "H1": 25
+          }
+        },
+        {
+          "name": "Sơn",
+          "times": {
+            "S1": 35
+          }
+        }
+      ]
+    },
+    {
+      "id": "DH-106",
+      "name": "Giá đỡ",
+      "due": 330,
+      "release": 0,
+      "weight": 3,
+      "steps": [
+        {
+          "name": "Cắt",
+          "times": {
+            "C1": 25,
+            "C2": 35
+          }
+        },
+        {
+          "name": "Chấn",
+          "times": {
+            "U1": 35,
+            "U2": 45
+          }
+        },
+        {
+          "name": "Sơn",
+          "times": {
+            "S1": 30
+          }
+        }
+      ]
+    },
+    {
+      "id": "DH-107",
+      "name": "Ốp hông",
+      "due": 350,
+      "release": 0,
+      "weight": 2,
+      "steps": [
+        {
+          "name": "Cắt",
+          "times": {
+            "C1": 60,
+            "C2": 65
+          }
+        },
+        {
+          "name": "Chấn",
+          "times": {
+            "U1": 55,
+            "U2": 65
+          }
+        },
+        {
+          "name": "Hàn",
+          "times": {
+            "H1": 45
+          }
+        },
+        {
+          "name": "Sơn",
+          "times": {
+            "S1": 20
+          }
+        }
+      ]
+    },
+    {
+      "id": "DH-108",
+      "name": "Hộp kỹ thuật",
+      "due": 250,
+      "release": 0,
+      "weight": 1,
+      "steps": [
+        {
+          "name": "Cắt",
+          "times": {
+            "C1": 50,
+            "C2": 50
+          }
+        },
+        {
+          "name": "Chấn",
+          "times": {
+            "U1": 55,
+            "U2": 70
+          }
+        },
+        {
+          "name": "Hàn",
+          "times": {
+            "H1": 30
+          }
+        },
+        {
+          "name": "Sơn",
+          "times": {
+            "S1": 25
+          }
+        }
+      ]
+    }
+  ]
+}
